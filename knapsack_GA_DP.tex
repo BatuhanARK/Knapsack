@@ -1,0 +1,328 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+% ─── Paketler ───────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\graphicspath{{./}}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{threeparttable}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+% ════════════════════════════════════════════════════════════════
+\begin{document}
+
+\title{Büyük Ölçekli Knapsack Problemlerinde Dinamik Programlama ile
+Genetik Algoritmanın Zaman Karmaşıklığı Karşılaştırması\\
+{\footnotesize \textnormal{Comparative Time Complexity Analysis of Dynamic
+Programming and Genetic Algorithm on Large-Scale Knapsack Problems}}}
+
+\author{
+  \IEEEauthorblockN{Batuhan ARIK}
+  \IEEEauthorblockA{
+    \textit{Yazılım Mühendisliği Bölümü} \\
+    \textit{Manisa Celal Bayar Üniversitesi} \\
+    Manisa, Türkiye \\
+    222803074@ogr.cbu.edu.tr
+  }
+}
+
+\maketitle
+
+% ════════════════════════════════════════════════════════════════
+\begin{abstract}
+Bu çalışmada, NP-Hard sınıfında yer alan 0/1 Knapsack Problemi (Knapsack Problem) üzerinde iki farklı çözüm yaklaşımı karşılaştırılmaktadır: kesin (exact) çözüm sunan Dinamik Programlama (DP) ve yaklaşık (heuristic) çözüm sunan Genetik Algoritma (GA). Deneysel analizler, farklı büyüklüklerde veri setleri kullanılarak gerçekleştirilmiştir; $N = 100$, $N = 500$, $N = 1000$, $N = 2000$, $N = 5000$ ve $N = 10000$ elemanlı örnekler incelenmiştir. 
+
+Elde edilen sonuçlar, DP'nin $N \times W$ boyutundaki tabloları doldurma gerekliliği nedeniyle büyük problem örneklerinde hem bellek hem de zaman açısından yetersiz kaldığını göstermektedir. Buna karşın GA, problem boyutu arttıkça optimumdan sapma eğilimi gösterse de ($N=100$ için \%0.75, $N=2000$ için \%29.34), DP'nin çalışamadığı büyük örneklerde uygulanabilir tek yöntem olma özelliğini sürdürmektedir. 
+
+Çalışma ayrıca, farklı problem boyutlarında hangi yöntemin daha uygun olduğunu göstermek üzere bir karşılaştırma sunmakta ve uygulama açısından pratik bir rehber sağlamaktadır. Elde edilen bulgular, DP ve GA'nın avantaj ve sınırlılıklarını ortaya koymakta, gelecekte yapılacak optimizasyon ve meta-sezgisel yöntem araştırmaları için temel oluşturabilecek niteliktedir.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Knapsack Problemi, Dinamik Programlama, Genetik Algoritma, NP-Hard, Sezgisel Optimizasyon, Zaman Karmaşıklığı, Meta-Sezgisel Yöntemler
+\end{IEEEkeywords}
+
+\vspace{1\baselineskip}
+
+% ════════════════════════════════════════════════════════════════
+\section{Giriş}
+
+Kombinasyonel optimizasyon problemleri, bilgisayar bilimi ve yöneylem araştırması
+alanlarında onlarca yıldır aktif biçimde incelenmektedir. Bu problemlerin ortak
+özelliği, çözüm uzayının problem boyutuyla üstel olarak büyümesi ve dolayısıyla
+kesin çözüm yöntemlerinin büyük örnekler üzerinde hesaplama açısından uygulanabilir
+olmaktan çıkmasıdır~\cite{garey1979computers}.
+
+0/1 Knapsack Problemi (Knapsack Problem), bu sınıfın en çok çalışılan
+örneklerinden biridir. Problem; $N$ adet eşya, her eşyanın bir ağırlık ($w_i$) ve
+değer ($v_i$) değeri ile toplam kapasitesi $W$ olan bir çanta ile tanımlanır.
+Amaç, kapasite kısıtını ihlal etmeden toplam değeri en büyükleyen eşya alt
+kümesini bulmaktır~\cite{kellerer2004knapsack}.
+
+Bu çalışmanın temel motivasyonu şu soruyu yanıtlamaktır: \textit{Problem boyutu
+arttıkça kesin yöntemler ne zaman yetersiz kalır ve sezgisel yöntemler ne kadarlık
+bir hız-doğruluk dengesi sunar?} Bu amaçla DP ve GA karşılaştırmalı olarak
+analiz edilmiş; çalışma süresi ve çözüm kalitesi ölçütleri açısından değerlendirilmiştir.
+
+Çalışmanın katkıları şu şekilde özetlenebilir:
+\begin{itemize}
+  \item DP ve GA'nın farklı $N$ değerlerindeki çalışma sürelerinin deneysel ölçümü,
+  \item DP'nin "patlama noktası"nın belirlenmesi,
+  \item GA'nın optimumdan sapmasının (accuracy gap) sayısal analizi.
+\end{itemize}
+
+% ════════════════════════════════════════════════════════════════
+\section{Literatür Taraması}
+
+Knapsack Problemi, 1957 yılında Dantzig tarafından çözüm yöntemiyle birlikte
+tanıtılmış~\cite{dantzig1957discrete} ve o tarihten bu yana pek çok varyasyonu
+incelenmiştir~\cite{kellerer2004knapsack}.
+
+Dinamik Programlama yaklaşımı, Bellman'ın örtüşen alt problemler ilkesine
+dayanmaktadır~\cite{bellman1954theory}. 0/1 Knapsack için standart DP çözümü
+$O(NW)$ zaman ve alan karmaşıklığına sahiptir. $W$'nin büyük olduğu durumlarda
+bu yaklaşım sözde-polinomial (pseudo-polynomial) olarak nitelendirilir ve pratikte
+uygulanamaz hale gelir~\cite{garey1979computers}.
+
+Sezgisel ve meta-sezgisel yöntemler, kesin çözümün hesaplama açısından mümkün
+olmadığı büyük ölçekli problemler için geliştirilmiştir. Holland tarafından
+önerilen Genetik Algoritmalar~\cite{holland1975adaptation}, biyolojik evrim
+süreçlerinden esinlenerek çözüm uzayını gezinen popülasyon tabanlı bir arama
+yöntemidir. Knapsack problemine uygulamalarında GA'nın DP'ye kıyasla çok daha
+büyük örneklerde makul süreler içinde yakınsadığı gösterilmiştir~\cite{chu1998genetic}.
+
+Benzer karşılaştırmalı çalışmalarda Simulated Annealing (SA) ve Tabu Search (TS)
+gibi yöntemlerin de etkin olduğu görülmüş; ancak GA'nın çaprazlama ve mutasyon
+operatörleri sayesinde çözüm çeşitliliğini koruduğu vurgulanmıştır~\cite{kirkpatrick1983optimization}.
+
+\vspace{1\baselineskip}
+% ════════════════════════════════════════════════════════════════
+\section{Yöntem}
+
+\subsection{Problem Tanımı}
+
+0/1 Knapsack Problemi matematiksel olarak aşağıdaki gibi tanımlanır:
+
+\begin{equation}
+  \text{Maksimize et: } \sum_{i=1}^{N} v_i x_i
+\end{equation}
+
+\begin{equation}
+  \text{Kısıt: } \sum_{i=1}^{N} w_i x_i \leq W, \quad x_i \in \{0, 1\}
+\end{equation}
+
+Burada $v_i$ eşyanın değerini, $w_i$ ağırlığını, $W$ knapsack kapasitesini ve
+$x_i$ seçim kararını temsil etmektedir.
+
+\subsection{Veri Üretimi}
+
+Deneyler için rastgele veri setleri üretilmiştir. Her veri setinde ağırlıklar
+$[1, 50]$ aralığından, değerler $[1, 100]$ aralığından düzgün dağılıma göre
+örneklenmiştir. Kapasite $W$, toplam ağırlığın yaklaşık üçte biri olarak
+belirlenmiştir. Yeniden üretilebilirlik için sabit bir rasgele tohum (seed=42)
+kullanılmıştır.
+
+\subsection{Dinamik Programlama}
+
+Standart tablo tabanlı (tabulation) 0/1 Knapsack DP uygulanmıştır. Boyut
+$(N+1) \times (W+1)$ olan bir tablo doldurularak optimum değer elde edilir.
+
+\begin{equation}
+  dp[w] = \max(dp[w],\ dp[w - w_i] + v_i), \quad w = W \ldots w_i
+\end{equation}
+
+Zaman karmaşıklığı $O(NW)$, alan karmaşıklığı ise tek boyutlu dizi kullanılarak
+$O(W)$'ye indirgenmiştir. Bununla birlikte $N \times W > 5 \times 10^7$
+koşulunda hesaplama süresi ve bellek gereksinimleri pratik sınırı aşmaktadır.
+
+\subsection{Genetik Algoritma}
+
+GA uygulamasında aşağıdaki tasarım tercihlerine yer verilmiştir:
+
+\begin{itemize}
+  \item \textbf{Kromozom}: $N$ boyutunda 0-1 ikili vektör.
+  \item \textbf{Uygunluk Fonksiyonu}: Kapasite aşımında ağırlıklı ceza uygulanır.
+    \begin{equation}
+      f(x) = \sum v_i x_i - \lambda \cdot \max(0,\ \sum w_i x_i - W)
+    \end{equation}
+    Ceza katsayısı $\lambda = 10$ olarak belirlenmiştir.
+  \item \textbf{Popülasyon}: 80 birey.
+  \item \textbf{Nesil Sayısı}: 200.
+  \item \textbf{Seçim}: 5'li turnuva seçimi.
+  \item \textbf{Çaprazlama}: Tek noktalı çaprazlama.
+  \item \textbf{Mutasyon}: Bit çevirme, oran $p_m = 0.02$.
+  \item \textbf{Elitizm}: En iyi \%20 birey bir sonraki nesle doğrudan aktarılır.
+\end{itemize}
+
+\subsubsection{Genetik Algoritma Parametrelerinin Metodolojik Gerekçesi}
+
+Genetik algoritmanın parametreleri, küçük ve orta ölçekli problem boyutlarında sabit tutulmuştur. 
+Bu, problem boyutunun hesaplama süresine etkisini izole etmek amacıyla yapılmıştır. 
+Daha büyük problem örneklerinde ($N > 2000$), popülasyon büyüklüğü ve nesil sayısı, 
+hesaplama süresinin aşırı uzamasını önlemek için orta derecede azaltılmıştır.
+
+Özellikle, $N \leq 2000$ için popülasyon büyüklüğü 80 ve nesil sayısı 200 olarak belirlenmiştir. 
+$N > 2000$ için bu değerler sırasıyla 50 ve 100 olarak düşürülmüştür. 
+Bu düzenleme, algoritmanın kararlılığını korurken büyük problem boyutlarında ölçeklenebilirliği sağlamaktadır.
+
+\subsection{Doğruluk Açığı (Accuracy Gap)}
+
+DP'nin kesin çözümünü referans alarak GA'nın sapması şu formülle hesaplanmıştır:
+
+\begin{equation}
+  \text{Gap}(\%) = \left(1 - \frac{f_{\text{GA}}}{f_{\text{DP}}}\right) \times 100
+\end{equation}
+
+% ════════════════════════════════════════════════════════════════
+\section{Deneysel Sonuçlar}
+
+Tüm deneyler, Windows 11 (64-bit) işletim sistemi yüklü, 
+8 fiziksel çekirdek ve 16 mantıksal çekirdeğe sahip bir AMD Ryzen 7 7735HS 3.20 GHz işlemci ile 
+16 GB RAM (4800 MT/s) içeren bir bilgisayarda gerçekleştirilmiştir.
+
+Algoritmalar Python 3.12 kullanılarak tek iş parçacıklı (single-threaded) 
+bir ortamda çalıştırılmıştır. Deneyler sırasında paralel işlem veya 
+donanım hızlandırması kullanılmamıştır.
+
+\subsection{Çalışma Süresi Karşılaştırması}
+
+Tablo~\ref{tab:results}, farklı $N$ değerleri için elde edilen çalışma sürelerini
+ve doğruluk açıklarını özetlemektedir.
+
+\begin{table}[ht]
+  \centering
+  \caption{DP ve GA Karşılaştırmalı Sonuçlar}
+  \label{tab:results}
+  \begin{threeparttable}
+    \begin{tabular}{@{}lrrrrr@{}}
+        \toprule
+        $N$ & DP Süresi (s) & GA Süresi (s) & DP Sonucu & GA Sonucu & Gap (\%) \\
+        \midrule
+        100   & 0.0147  & 0.2410  & 3730  & 3702   & 0.75  \\
+        500   & 0.2957  & 0.9726  & 17305 & 15130  & 12.57 \\
+        1000  & 1.2381  & 1.7747  & 33372 & 26864  & 19.50 \\
+        2000  & 4.9345  & 3.4637  & 67320 & 47567  & 29.34 \\
+        5000  & N/A     & 2.6846  & N/A   & 95182  & N/A   \\
+        10000 & N/A     & 5.3549  & N/A   & 179008 & N/A   \\
+        \bottomrule
+    \end{tabular}
+    \begin{tablenotes}
+      \small
+      \item N/A: Bellek sınırı ($N \times W > 5 \times 10^7$) nedeniyle DP çalıştırılamadı.
+    \end{tablenotes}
+  \end{threeparttable}
+\end{table}
+
+\subsection{Süre ve Doğruluk Grafikleri}
+
+Şekil~\ref{fig:runtime}, $N$ değerine karşı algoritmaların çalışma sürelerini; 
+Şekil~\ref{fig:gap} ise GA'nın optimumdan sapmasını göstermektedir. 
+X ekseni logaritmik ölçekte gösterilmiştir.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.5\textwidth]{time.png}
+  \caption{$N$'e göre DP ve GA çalışma süreleri (log ölçek).
+  DP, $N \geq 5000$ için bellek sınırı nedeniyle çalışamamaktadır.}
+  \label{fig:runtime}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.5\textwidth]{gap.png}
+  \caption{$N$'e göre GA'nın optimumdan sapması (\%).
+  Yalnızca DP'nin çalışabildiği $N \leq 2000$ değerleri gösterilmektedir.}
+  \label{fig:gap}
+\end{figure}
+
+\subsection{Bulgular}
+
+Deneysel sonuçlar birkaç önemli bulguyu ortaya koymaktadır. DP, küçük $N$
+değerlerinde ($N = 100$) milisaniye mertebesinde kesin çözüm üretebilmektedir.
+Ancak $N \times W$ çarpımının $5 \times 10^7$'yi aştığı $N = 5000$ ve $N = 10000$
+değerlerinde bellek sınırı aşılmakta ve DP çalışamamaktadır.
+
+GA'nın doğruluk açığı $N$ büyüdükçe belirgin biçimde artmaktadır: $N = 100$'de
+\%0.75 iken $N = 2000$'de \%29.34'e ulaşmaktadır. Bu durum, GA'nın büyük
+problem örneklerinde geçerli çözümler üretmekle birlikte optimumdan uzaklaştığını
+göstermektedir. Bununla birlikte DP'nin artık çalışamadığı $N \geq 5000$
+bölgesinde GA tek uygulanabilir alternatif olmaya devam etmektedir.
+
+\vspace{1\baselineskip} 
+% ════════════════════════════════════════════════════════════════
+\section{Sonuç ve Değerlendirme}
+
+Bu çalışmada, 0/1 Knapsack Problemi üzerinde Dinamik Programlama ve
+Genetik Algoritma karşılaştırmalı olarak incelenmiştir. Elde edilen bulgular
+şu çıkarımları desteklemektedir:
+
+\begin{itemize}
+  \item DP, $N \times W \leq 5 \times 10^7$ koşulunu sağlayan küçük ve orta
+    ölçekli problemlerde kesin optimum çözüm sunmaktadır. Bu sınırın ötesinde
+    bellek ve süre açısından uygulanabilirliğini yitirmektedir.
+
+  \item GA, büyük ölçekli problemlerde DP'ye kıyasla çok daha hızlı
+    çalışmakta; doğruluk açığı $N=100$'de \%0.75 iken $N=2000$'de \%29.34'e
+    ulaşmaktadır. DP'nin çalışamadığı $N \geq 5000$ bölgesinde tek
+    uygulanabilir alternatif olmaya devam etmektedir.
+
+  \item Uygulamanın hassasiyet gereksinimine göre strateji belirlenmelidir:
+    kesinlik kritik ise DP ($N < 2000$), ölçeklenebilirlik öncelikliyse
+    GA tercih edilmelidir.
+\end{itemize}
+
+Gelecek çalışmalarda Branch and Bound, Simulated Annealing veya karma (hibrit)
+yöntemlerle karşılaştırmalı analizin genişletilmesi planlanmaktadır.
+
+% ════════════════════════════════════════════════════════════════
+\begin{thebibliography}{00}
+
+\bibitem{garey1979computers}
+M. R. Garey and D. S. Johnson,
+\textit{Computers and Intractability: A Guide to the Theory of NP-Completeness}.
+W. H. Freeman, 1979.
+
+\bibitem{kellerer2004knapsack}
+H. Kellerer, U. Pferschy, and D. Pisinger,
+\textit{Knapsack Problems}.
+Springer, 2004.
+
+\bibitem{bellman1954theory}
+R. Bellman,
+``The theory of dynamic programming,''
+\textit{Bulletin of the American Mathematical Society}, vol. 60, no. 6,
+pp. 503--515, 1954.
+
+\bibitem{dantzig1957discrete}
+G. B. Dantzig,
+``Discrete-variable extremum problems,''
+\textit{Operations Research}, vol. 5, no. 2, pp. 266--288, 1957.
+
+\bibitem{holland1975adaptation}
+J. H. Holland,
+\textit{Adaptation in Natural and Artificial Systems}.
+University of Michigan Press, 1975.
+
+\bibitem{chu1998genetic}
+P. C. Chu and J. E. Beasley,
+``A genetic algorithm for the multidimensional knapsack problem,''
+\textit{Journal of Heuristics}, vol. 4, no. 1, pp. 63--86, 1998.
+
+\bibitem{kirkpatrick1983optimization}
+S. Kirkpatrick, C. D. Gelatt, and M. P. Vecchi,
+``Optimization by simulated annealing,''
+\textit{Science}, vol. 220, no. 4598, pp. 671--680, 1983.
+
+\end{thebibliography}
+
+\end{document}
